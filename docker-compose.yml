@@ -1,0 +1,34 @@
+name: akms
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: akms
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run ./start.sh}
+      POSTGRES_DB: akms
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "akms"]
+      interval: 3s
+      retries: 30
+    restart: unless-stopped
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://akms:${DB_PASSWORD}@db:5432/akms
+      JWT_SECRET: ${JWT_SECRET:?run ./start.sh}
+      MASTER_KEY: ${MASTER_KEY:?run ./start.sh}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-Demo-pass-2026}
+      LIVE_TICK_SECONDS: ${LIVE_TICK_SECONDS:-6}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8090}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
