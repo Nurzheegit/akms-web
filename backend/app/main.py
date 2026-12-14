@@ -26,6 +26,7 @@ async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
         seed.seed(db)
+        live.resume(db)
     task = asyncio.create_task(live.run()) if config.LIVE_TICK_SECONDS > 0 else None
     yield
     if task:

@@ -109,7 +109,8 @@ def destroy(key_id: int, db: Session = Depends(get_db), user: User = Depends(sec
 def risk_history(key_id: int, limit: int = Query(60, ge=1, le=400), db: Session = Depends(get_db),
                  _: User = Depends(security.require("keys:read"))):
     get_key(db, key_id)
-    rows = db.scalars(select(RiskWindow).where(RiskWindow.key_id == key_id).order_by(RiskWindow.id.desc()).limit(limit)).all()
+    newest = select(RiskWindow).where(RiskWindow.key_id == key_id).order_by(RiskWindow.window_idx.desc()).limit(limit)
+    rows = db.scalars(newest).all()
     return rows[::-1]
 
 

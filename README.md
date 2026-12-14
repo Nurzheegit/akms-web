@@ -23,6 +23,8 @@ Open http://localhost:8090. API reference (OpenAPI): http://localhost:8090/docs
 
 Password: `DEMO_PASSWORD` in `.env` (default `Demo-pass-2026`). Secrets are generated on first start and never committed.
 
+The interface is available in Russian and English (switch in the header).
+
 ## Demo scenario
 
 1. Sign in as `operator`, open any key, press **Encrypt**.
@@ -53,4 +55,4 @@ cd ../frontend && npm ci && npm run dev     # proxies /api to localhost:8000
 
 ## Data, attributions, AI assistance
 
-Telemetry is **synthetic** (seeded simulator in `backend/app/ml`); no real user data. Libraries: FastAPI, SQLAlchemy, cryptography, PyJWT, scikit-learn, pandas, NumPy, React, React Router, Mantine, Recharts, Tabler Icons (all MIT), Vite; font Inter (SIL OFL). Claude (Anthropic, Claude Code) was used as an assistant for code, tests and documents.
+Telemetry is **synthetic** (seeded simulator in `backend/app/ml`); no real user data. Libraries: FastAPI, SQLAlchemy, cryptography, PyJWT, scikit-learn, pandas, NumPy, React, React Router, Mantine, Recharts, Tabler Icons, i18next (all MIT), Vite; font Inter (SIL OFL). Claude (Anthropic, Claude Code) was used as an assistant for code, tests and documents.

@@ -1,3 +1,5 @@
+import { LanguageSwitch } from "./components/ui";
+import { t } from "./i18n";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppShell, Badge, Burger, Button, Center, Group, Indicator, Loader, NavLink, Text } from "@mantine/core";
@@ -32,8 +34,8 @@ function Toasts() {
     if (e.type !== "alert") return;
     notifications.show({
       color: e.action === "rotated" ? "red" : "yellow",
-      title: e.action === "rotated" ? "Key rotated automatically" : "Suspicious activity",
-      message: <Link className="plain" to={`/keys/${e.key_id}`}>{e.key} · risk {Math.round((e.risk ?? 0) * 100)}%</Link>,
+      title: t(e.action === "rotated" ? "Key rotated automatically" : "Suspicious activity"),
+      message: <Link className="plain" to={`/keys/${e.key_id}`}>{e.key} · {t("risk")} {Math.round((e.risk ?? 0) * 100)}%</Link>,
     });
   });
   return null;
@@ -50,24 +52,25 @@ function Shell() {
         <AppShell.Header>
           <Group h="100%" px="md" justify="space-between" wrap="nowrap">
             <Group gap="xs" wrap="nowrap">
-              <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
+              <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label={t("Menu")} />
               <IconShieldLock size={20} />
               <Text fw={600}>AKMS</Text>
-              <Text c="dimmed" size="sm" visibleFrom="md">Adaptive key management</Text>
+              <Text c="dimmed" size="sm" visibleFrom="md">{t("Adaptive key management")}</Text>
             </Group>
             <Group gap="md" wrap="nowrap">
+              <LanguageSwitch />
               <Indicator color={live.connected ? "teal" : "gray"} size={8} position="middle-start" processing={false}>
-                <Text size="xs" c="dimmed" pl={12}>{live.connected ? "Live" : "Reconnecting"}</Text>
+                <Text size="xs" c="dimmed" pl={12}>{t(live.connected ? "Live" : "Reconnecting")}</Text>
               </Indicator>
               <Text size="sm" visibleFrom="xs">{me.username}</Text>
               <Badge variant="default" tt="none" fw={500} visibleFrom="sm">{sentence(me.role)}</Badge>
-              <Button variant="subtle" color="gray" size="compact-sm" leftSection={<IconLogout size={15} />} onClick={logout}>Sign out</Button>
+              <Button variant="subtle" color="gray" size="compact-sm" leftSection={<IconLogout size={15} />} onClick={logout}>{t("Sign out")}</Button>
             </Group>
           </Group>
         </AppShell.Header>
         <AppShell.Navbar p="xs">
           {NAV.filter((n) => me.permissions.includes(n.need)).map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} component={Link} to={to} label={label} leftSection={<Icon size={17} stroke={1.6} />}
+            <NavLink key={to} component={Link} to={to} label={t(label)} leftSection={<Icon size={17} stroke={1.6} />}
               active={to === "/" ? pathname === "/" : pathname.startsWith(to)} onClick={close} />
           ))}
         </AppShell.Navbar>

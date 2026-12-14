@@ -3,7 +3,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from . import audit, config, crypto, risk
@@ -76,6 +76,13 @@ def decide(db: Session, key: CryptoKey, window: int, value: float, policy: Polic
     publish({"type": "alert", "key": key.name, "key_id": key.id, "risk": round(value, 3), "action": action})
 
 
+def resume(db: Session) -> None:
+    """Continue the replay where the stored history ends, so a restart does not rewrite the past."""
+    last = db.scalar(select(func.max(RiskWindow.window_idx)))
+    if last is not None:
+        risk.engine().cursor = min(int(last), risk.engine().last_window)
+
+
 def tick() -> int:
     with risk.engine().lock:  # the replay and a manual attack must not write the same window twice
         return _tick()
@@ -84,6 +91,8 @@ def tick() -> int:
 def _tick() -> int:
     window = risk.engine().advance()
     with SessionLocal() as db:
+        # after the replay wraps around, points from the previous round must not appear as the latest ones
+        db.execute(delete(RiskWindow).where(RiskWindow.window_idx >= window))
         policy = db.get(Policy, 1)
         keys = db.scalars(select(CryptoKey).where(CryptoKey.fleet_index.is_not(None), CryptoKey.status == "active")).all()
         for key in keys:

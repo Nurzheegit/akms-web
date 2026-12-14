@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Group, Modal, Paper, Select, Stack, Table, TextInput } from "@mantine/core";
@@ -8,8 +9,8 @@ import { useApi, useCan, useLive } from "../hooks";
 import type { Key, Page } from "../types";
 import { CRITICALITY, PageHeader, Pager, Risk, State, StatusBadge, fmtTime, sentence } from "../components/ui";
 
-const SERVICES = ["web_app", "batch_etl", "ci_signing", "db_tde", "human_admin", "legacy_rare"].map((s) => ({ value: s, label: sentence(s) }));
-const LEVELS = [1, 2, 3].map((n) => ({ value: String(n), label: CRITICALITY[n] }));
+const services = () => ["web_app", "batch_etl", "ci_signing", "db_tde", "human_admin", "legacy_rare"].map((s) => ({ value: s, label: sentence(s) }));
+const levels = () => [1, 2, 3].map((n) => ({ value: String(n), label: t(CRITICALITY[n]) }));
 
 export default function Keys() {
   const [params, setParams] = useSearchParams();
@@ -26,26 +27,26 @@ export default function Keys() {
   const can = useCan();
   return (
     <>
-      <PageHeader title="Keys" note="AES-256 keys and their current risk">
-        {can("keys:create") && <Button size="sm" leftSection={<IconPlus size={15} />} onClick={() => setCreating(true)}>New key</Button>}
+      <PageHeader title={t("Keys")} note={t("AES-256 keys and their current risk")}>
+        {can("keys:create") && <Button size="sm" leftSection={<IconPlus size={15} />} onClick={() => setCreating(true)}>{t("New key")}</Button>}
       </PageHeader>
       <Paper>
         <Group mb="sm" gap="xs">
-          <TextInput size="xs" w={220} leftSection={<IconSearch size={14} />} placeholder="Search by name" aria-label="Search by name" value={text} onChange={(e) => { setText(e.target.value); search(e.target.value); }} />
-          <Select size="xs" w={140} placeholder="Any status" aria-label="Status" clearable data={["active", "revoked", "destroyed"]} value={params.get("status")} onChange={(v) => set("status", v ?? "")} />
-          <Select size="xs" w={150} placeholder="Any criticality" aria-label="Criticality" clearable data={LEVELS} value={params.get("criticality")} onChange={(v) => set("criticality", v ?? "")} />
-          <Select size="xs" w={170} aria-label="Sort" allowDeselect={false} data={[{ value: "risk", label: "Sort by risk" }, { value: "name", label: "Sort by name" }, { value: "rotated_at", label: "Recently rotated" }]} value={params.get("sort") ?? "risk"} onChange={(v) => set("sort", v ?? "")} />
+          <TextInput size="xs" w={220} leftSection={<IconSearch size={14} />} placeholder={t("Search by name")} aria-label={t("Search by name")} value={text} onChange={(e) => { setText(e.target.value); search(e.target.value); }} />
+          <Select size="xs" w={140} placeholder={t("Any status")} aria-label={t("Status")} clearable data={["active", "revoked", "destroyed"].map((v) => ({ value: v, label: sentence(v) }))} value={params.get("status")} onChange={(v) => set("status", v ?? "")} />
+          <Select size="xs" w={150} placeholder={t("Any criticality")} aria-label={t("Criticality")} clearable data={levels()} value={params.get("criticality")} onChange={(v) => set("criticality", v ?? "")} />
+          <Select size="xs" w={170} aria-label={t("Sort")} allowDeselect={false} data={[{ value: "risk", label: t("Sort by risk") }, { value: "name", label: t("Sort by name") }, { value: "rotated_at", label: t("Recently rotated") }]} value={params.get("sort") ?? "risk"} onChange={(v) => set("sort", v ?? "")} />
         </Group>
         <State loading={!keys.data} error={keys.error} empty={keys.data?.total === 0 && "No keys match these filters."}>
           <Table.ScrollContainer minWidth={620}>
             <Table>
-              <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Service</Table.Th><Table.Th>Criticality</Table.Th><Table.Th>Status</Table.Th><Table.Th>Last rotated</Table.Th><Table.Th ta="right">Risk</Table.Th></Table.Tr></Table.Thead>
+              <Table.Thead><Table.Tr><Table.Th>{t("Name")}</Table.Th><Table.Th>{t("Service")}</Table.Th><Table.Th>{t("Criticality")}</Table.Th><Table.Th>{t("Status")}</Table.Th><Table.Th>{t("Last rotated")}</Table.Th><Table.Th ta="right">{t("Risk")}</Table.Th></Table.Tr></Table.Thead>
               <Table.Tbody>
                 {keys.data?.items.map((k) => (
                   <Table.Tr key={k.id}>
                     <Table.Td><Link className="plain" to={`/keys/${k.id}`}>{k.name}</Link></Table.Td>
                     <Table.Td>{sentence(k.service)}</Table.Td>
-                    <Table.Td>{CRITICALITY[k.criticality]}</Table.Td>
+                    <Table.Td>{t(CRITICALITY[k.criticality])}</Table.Td>
                     <Table.Td><StatusBadge status={k.status} /></Table.Td>
                     <Table.Td className="num">{fmtTime(k.rotated_at)}</Table.Td>
                     <Table.Td><Risk value={k.risk} /></Table.Td>
@@ -57,7 +58,7 @@ export default function Keys() {
           {keys.data && <Pager page={page} size={12} total={keys.data.total} onPage={(p) => set("page", String(p))} />}
         </State>
       </Paper>
-      <Modal opened={creating} onClose={() => setCreating(false)} title="New AES-256 key"><NewKey /></Modal>
+      <Modal opened={creating} onClose={() => setCreating(false)} title={t("New AES-256 key")}><NewKey /></Modal>
     </>
   );
 }
@@ -80,11 +81,11 @@ function NewKey() {
   return (
     <form onSubmit={submit}>
       <Stack gap="sm">
-        <TextInput label="Name" description="Lowercase letters, digits and hyphens" placeholder="billing-db-tde" value={name} onChange={(e) => setName(e.target.value)} required data-autofocus />
-        <Select label="Service type" data={SERVICES} value={service} onChange={(v) => v && setService(v)} allowDeselect={false} />
-        <Select label="Criticality" data={LEVELS} value={criticality} onChange={(v) => v && setCriticality(v)} allowDeselect={false} />
+        <TextInput label={t("Name")} description={t("Lowercase letters, digits and hyphens")} placeholder="billing-db-tde" value={name} onChange={(e) => setName(e.target.value)} required data-autofocus />
+        <Select label={t("Service type")} data={services()} value={service} onChange={(v) => v && setService(v)} allowDeselect={false} />
+        <Select label={t("Criticality")} data={levels()} value={criticality} onChange={(v) => v && setCriticality(v)} allowDeselect={false} />
         {error && <Alert color="red" p="xs">{error}</Alert>}
-        <Button type="submit">Create key</Button>
+        <Button type="submit">{t("Create key")}</Button>
       </Stack>
     </form>
   );

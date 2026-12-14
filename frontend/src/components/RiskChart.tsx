@@ -1,3 +1,4 @@
+import { t } from "../i18n";
 import { Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RiskPoint } from "../types";
 import { fmtTime } from "./ui";
@@ -20,8 +21,8 @@ export default function RiskChart({ points, alert, rotate }: { points: RiskPoint
         <YAxis yAxisId="risk" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
         <YAxis yAxisId="ops" orientation="right" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
         {attacks.map(([a, b]) => <ReferenceArea key={a} yAxisId="risk" x1={a} x2={b} fill="var(--mantine-color-red-1)" fillOpacity={0.6} />)}
-        <Bar yAxisId="ops" dataKey="ops" name="Operations" fill="var(--mantine-color-gray-4)" isAnimationActive={false} />
-        <Line yAxisId="risk" dataKey="percent" name="Risk, %" stroke="var(--mantine-color-blue-7)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <Bar yAxisId="ops" dataKey="ops" name={t("Operations")} fill="var(--mantine-color-gray-4)" isAnimationActive={false} />
+        <Line yAxisId="risk" dataKey="percent" name={t("Risk, %")} stroke="var(--mantine-color-blue-7)" strokeWidth={2} dot={false} isAnimationActive={false} />
         <ReferenceLine yAxisId="risk" y={rotate * 100} stroke="var(--mantine-color-red-6)" strokeDasharray="4 4" />
         <ReferenceLine yAxisId="risk" y={alert * 100} stroke="var(--mantine-color-yellow-6)" strokeDasharray="4 4" />
         <Tooltip labelFormatter={(i: number) => (data[i] ? fmtTime(data[i].ts) : "")} />
