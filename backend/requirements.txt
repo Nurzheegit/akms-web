@@ -1,0 +1,11 @@
+fastapi>=0.115,<0.129
+uvicorn>=0.30,<0.40
+sqlalchemy>=2.0,<2.1
+psycopg[binary]>=3.2,<3.3
+pyjwt>=2.9,<3
+cryptography>=43,<47
+numpy==2.0.2
+pandas==2.3.3
+scikit-learn==1.6.1
+scipy==1.13.1
+joblib==1.5.3
