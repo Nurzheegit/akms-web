@@ -49,6 +49,11 @@ cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements-dev
 cd ../frontend && npm ci && npm run dev     # proxies /api to localhost:8000
 ```
 
+## CI/CD
+
+- `.github/workflows/ci.yml`: on every push and pull request: backend lint and tests, frontend lint and type-checked build, Docker image build.
+- `.github/workflows/release.yml`: on a `v*` tag or manual run: builds the image and publishes it to GitHub Container Registry. Nothing is deployed to a server.
+
 ## Documents
 
 `docs/report.pdf`, `docs/slides.pdf`, `docs/PERFORMANCE.md`, `docs/SECURITY.md`.
