@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Ban, RefreshCw, Trash2, Zap } from "lucide-react";
+import { Alert, Anchor, Breadcrumbs, Button, Code, Grid, Group, Modal, Paper, PasswordInput, Stack, Table, Text, TextInput, Textarea } from "@mantine/core";
+import { IconBan, IconBolt, IconRefresh, IconTrash } from "@tabler/icons-react";
 import { api } from "../api";
 import { useApi, useCan, useLive } from "../hooks";
 import type { KeyDetail, Policy, RiskPoint } from "../types";
 import RiskChart from "../components/RiskChart";
-import { Badge, Modal, Risk, State, fmtTime, human } from "../components/ui";
+import { CRITICALITY, PageHeader, Risk, State, StatusBadge, fmtTime, sentence } from "../components/ui";
 
 export default function KeyPage() {
   const { id } = useParams();
@@ -38,40 +39,49 @@ export default function KeyPage() {
     <State loading={!k} error={key.error}>
       {k && (
         <>
-          <Link to="/keys" className="back"><ArrowLeft size={15} />Keys</Link>
-          <div className="title">
-            <div>
-              <h1>{k.name}</h1>
-              <p className="muted">{human(k.service)} · criticality {k.criticality} · rotated {fmtTime(k.rotated_at)}</p>
-            </div>
-            <Badge tone={k.status === "active" ? "low" : "off"}>{k.status}</Badge>
+          <Breadcrumbs mb="xs"><Anchor component={Link} to="/keys" size="sm">Keys</Anchor><Text size="sm">{k.name}</Text></Breadcrumbs>
+          <PageHeader title={k.name} note={`${sentence(k.service)} · ${CRITICALITY[k.criticality]} · rotated ${fmtTime(k.rotated_at)}`}>
+            <StatusBadge status={k.status} />
             <Risk value={k.risk} />
-          </div>
-          <div className="actions">
-            {k.status === "active" && can("demo:attack") && <button className="danger" disabled={busy} onClick={() => run(() => api(`/keys/${id}/simulate-attack`, "POST"), "Synthetic attack injected. Watch the risk score.")}><Zap size={15} />Simulate attack</button>}
-            {k.status === "active" && can("keys:rotate") && <button disabled={busy} onClick={() => run(() => api(`/keys/${id}/rotate`, "POST"), "Rotated. Old versions stay available for decryption.")}><RefreshCw size={15} />Rotate now</button>}
-            {k.status === "active" && can("keys:revoke") && <button className="ghost" onClick={() => setRevoking(true)}><Ban size={15} />Revoke</button>}
-            {k.status === "revoked" && can("keys:destroy") && <button className="ghost" disabled={busy} onClick={() => window.confirm("Erase the key material? Data encrypted with this key can never be read again.") && run(() => api(`/keys/${id}`, "DELETE"), "Key material destroyed.")}><Trash2 size={15} />Destroy</button>}
-          </div>
-          {message && <p className="notice" role="status">{message}</p>}
-          <section>
-            <h2>Risk over the last 15 days</h2>
+          </PageHeader>
+          <Group gap="xs" mb="md">
+            {k.status === "active" && can("keys:rotate") && <Button size="sm" leftSection={<IconRefresh size={15} />} loading={busy} onClick={() => run(() => api(`/keys/${id}/rotate`, "POST"), "Rotated. Old versions stay available for decryption.")}>Rotate now</Button>}
+            {k.status === "active" && can("demo:attack") && <Button size="sm" variant="default" leftSection={<IconBolt size={15} />} disabled={busy} onClick={() => run(() => api(`/keys/${id}/simulate-attack`, "POST"), "Synthetic attack injected. Watch the risk score.")}>Simulate attack</Button>}
+            {k.status === "active" && can("keys:revoke") && <Button size="sm" variant="light" color="red" leftSection={<IconBan size={15} />} onClick={() => setRevoking(true)}>Revoke</Button>}
+            {k.status === "revoked" && can("keys:destroy") && <Button size="sm" color="red" leftSection={<IconTrash size={15} />} disabled={busy} onClick={() => window.confirm("Erase the key material? Data encrypted with this key can never be read again.") && run(() => api(`/keys/${id}`, "DELETE"), "Key material destroyed.")}>Destroy</Button>}
+          </Group>
+          {message && <Alert mb="md" p="xs" role="status">{message}</Alert>}
+          <Paper mb="md">
+            <Text fw={600} size="sm">Risk over the last 15 days</Text>
+            <Text size="xs" c="dimmed" mb="sm">Line: model risk. Bars: operations per 6-hour window. Red area: simulated attack (ground truth). Dashed: alert and rotation thresholds.</Text>
             <State loading={!points.data || !policy.data} error={points.error} empty={points.data?.length === 0 && "No telemetry for this key yet."}>
               {points.data && policy.data && <RiskChart points={points.data} alert={policy.data.alert_threshold} rotate={policy.data.rotate_threshold} />}
             </State>
-          </section>
-          <div className="split">
-            <section>
-              <h2>Versions</h2>
-              <table><tbody>
-                {[...k.versions].reverse().map((v) => (
-                  <tr key={v.version}><td>Version {v.version}<small>{fmtTime(v.created_at)}</small></td><td className="right"><Badge tone={v.state === "active" ? "low" : "off"}>{human(v.state)}</Badge></td></tr>
-                ))}
-              </tbody></table>
-            </section>
-            {can("keys:use") && k.status === "active" ? <Sandbox id={k.id} /> : <section><h2>Encrypt and decrypt</h2><p className="muted">Only an operator can use an active key (separation of duties).</p></section>}
-          </div>
-          {revoking && <Revoke onClose={() => setRevoking(false)} onSubmit={(password, reason) => api(`/keys/${id}/revoke`, "POST", { password, reason }).then(() => { setRevoking(false); reload(); })} />}
+          </Paper>
+          <Grid>
+            <Grid.Col span={{ base: 12, md: 5 }}>
+              <Paper h="100%">
+                <Text fw={600} size="sm" mb="xs">Versions</Text>
+                <Table>
+                  <Table.Thead><Table.Tr><Table.Th>Version</Table.Th><Table.Th>Created</Table.Th><Table.Th>State</Table.Th></Table.Tr></Table.Thead>
+                  <Table.Tbody>
+                    {[...k.versions].reverse().map((v) => (
+                      <Table.Tr key={v.version}><Table.Td className="num">v{v.version}</Table.Td><Table.Td className="num">{fmtTime(v.created_at)}</Table.Td><Table.Td><StatusBadge status={v.state} /></Table.Td></Table.Tr>
+                    ))}
+                  </Table.Tbody>
+                </Table>
+              </Paper>
+            </Grid.Col>
+            <Grid.Col span={{ base: 12, md: 7 }}>
+              <Paper h="100%">
+                <Text fw={600} size="sm" mb="xs">Encrypt and decrypt</Text>
+                {can("keys:use") && k.status === "active" ? <Sandbox id={k.id} /> : <Text size="sm" c="dimmed">Only an operator can use an active key (separation of duties).</Text>}
+              </Paper>
+            </Grid.Col>
+          </Grid>
+          <Modal opened={revoking} onClose={() => setRevoking(false)} title="Revoke key">
+            <Revoke onSubmit={(password, reason) => api(`/keys/${id}/revoke`, "POST", { password, reason }).then(() => { setRevoking(false); reload(); })} />
+          </Modal>
         </>
       )}
     </State>
@@ -84,35 +94,33 @@ function Sandbox({ id }: { id: number }) {
   const [result, setResult] = useState("");
   const fail = (e: Error) => setResult(e.message);
   return (
-    <section>
-      <h2>Encrypt and decrypt</h2>
+    <Stack gap="sm">
       <form onSubmit={(e) => { e.preventDefault(); api<{ ciphertext: string }>(`/keys/${id}/encrypt`, "POST", { plaintext: text }).then((r) => { setCipher(r.ciphertext); setResult(""); }).catch(fail); }}>
-        <label>Plaintext<input value={text} onChange={(e) => setText(e.target.value)} required maxLength={4000} /></label>
-        <button>Encrypt</button>
+        <Group align="flex-end" gap="xs"><TextInput style={{ flex: 1 }} label="Plaintext" value={text} onChange={(e) => setText(e.target.value)} required maxLength={4000} /><Button type="submit">Encrypt</Button></Group>
       </form>
-      <form onSubmit={(e) => { e.preventDefault(); api<{ plaintext: string; version: number; version_state: string }>(`/keys/${id}/decrypt`, "POST", { ciphertext: cipher }).then((r) => setResult(`“${r.plaintext}” — version ${r.version} (${human(r.version_state)})`)).catch(fail); }}>
-        <label>Ciphertext<textarea value={cipher} onChange={(e) => setCipher(e.target.value)} rows={3} placeholder="Encrypt something, rotate the key, then decrypt it" required /></label>
-        <button className="ghost">Decrypt</button>
+      <form onSubmit={(e) => { e.preventDefault(); api<{ plaintext: string; version: number; version_state: string }>(`/keys/${id}/decrypt`, "POST", { ciphertext: cipher }).then((r) => setResult(`“${r.plaintext}” — version ${r.version} (${r.version_state.replaceAll("_", " ")})`)).catch(fail); }}>
+        <Textarea label="Ciphertext" value={cipher} onChange={(e) => setCipher(e.target.value)} rows={3} placeholder="Encrypt something, rotate the key, then decrypt it" required styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)", fontSize: 12 } }} />
+        <Button type="submit" variant="default" mt="xs">Decrypt</Button>
       </form>
-      {result && <p className="notice" role="status">{result}</p>}
-    </section>
+      {result && <Code block role="status" className="notice">{result}</Code>}
+    </Stack>
   );
 }
 
-function Revoke({ onClose, onSubmit }: { onClose: () => void; onSubmit: (password: string, reason: string) => Promise<unknown> }) {
+function Revoke({ onSubmit }: { onSubmit: (password: string, reason: string) => Promise<unknown> }) {
   const [password, setPassword] = useState("");
   const [reason, setReason] = useState("");
   const [error, setError] = useState("");
   const submit = (e: FormEvent) => { e.preventDefault(); onSubmit(password, reason).catch((err: Error) => setError(err.message)); };
   return (
-    <Modal title="Revoke key" onClose={onClose}>
-      <form onSubmit={submit}>
-        <p className="muted">A revoked key can no longer encrypt or decrypt. Confirm your identity to continue.</p>
-        <label>Reason<input value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={200} required autoFocus /></label>
-        <label>Your password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" /></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button className="danger">Revoke key</button>
-      </form>
-    </Modal>
+    <form onSubmit={submit}>
+      <Stack gap="sm">
+        <Text size="sm" c="dimmed">A revoked key can no longer encrypt or decrypt. Confirm your identity to continue.</Text>
+        <TextInput label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} minLength={5} maxLength={200} required data-autofocus />
+        <PasswordInput label="Your password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+        {error && <Alert color="red" p="xs">{error}</Alert>}
+        <Button type="submit" color="red">Revoke key</Button>
+      </Stack>
+    </form>
   );
 }

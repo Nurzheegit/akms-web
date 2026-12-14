@@ -1,12 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Search } from "lucide-react";
+import { Alert, Button, Group, Modal, Paper, Select, Stack, Table, TextInput } from "@mantine/core";
+import { useDebouncedCallback } from "@mantine/hooks";
+import { IconPlus, IconSearch } from "@tabler/icons-react";
 import { api } from "../api";
 import { useApi, useCan, useLive } from "../hooks";
 import type { Key, Page } from "../types";
-import { Badge, Modal, Pager, Risk, State, fmtTime, human } from "../components/ui";
+import { CRITICALITY, PageHeader, Pager, Risk, State, StatusBadge, fmtTime, sentence } from "../components/ui";
 
-const SERVICES = ["web_app", "batch_etl", "ci_signing", "db_tde", "human_admin", "legacy_rare"];
+const SERVICES = ["web_app", "batch_etl", "ci_signing", "db_tde", "human_admin", "legacy_rare"].map((s) => ({ value: s, label: sentence(s) }));
+const LEVELS = [1, 2, 3].map((n) => ({ value: String(n), label: CRITICALITY[n] }));
 
 export default function Keys() {
   const [params, setParams] = useSearchParams();
@@ -15,70 +18,74 @@ export default function Keys() {
   const page = Number(params.get("page") ?? 1);
   const set = (name: string, value: string) =>
     setParams((p) => { if (value) p.set(name, value); else p.delete(name); if (name !== "page") p.delete("page"); return p; }, { replace: true });
-  useEffect(() => { const t = setTimeout(() => text !== (params.get("search") ?? "") && set("search", text), 250); return () => clearTimeout(t); });
+  const search = useDebouncedCallback((v: string) => set("search", v), 250);
   const query = new URLSearchParams(params);
-  query.set("size", "10");
+  query.set("size", "12");
   const keys = useApi<Page<Key>>(`/keys?${query}`);
   useLive(() => keys.reload());
   const can = useCan();
   return (
     <>
-      <div className="title"><h1>Keys</h1>{can("keys:create") && <button onClick={() => setCreating(true)}><Plus size={16} />New key</button>}</div>
-      <div className="filters">
-        <label className="search"><Search size={15} /><input placeholder="Search by name" value={text} onChange={(e) => setText(e.target.value)} aria-label="Search by name" /></label>
-        <select value={params.get("status") ?? ""} onChange={(e) => set("status", e.target.value)} aria-label="Status"><option value="">Any status</option><option>active</option><option>revoked</option><option>destroyed</option></select>
-        <select value={params.get("criticality") ?? ""} onChange={(e) => set("criticality", e.target.value)} aria-label="Criticality"><option value="">Any criticality</option><option value="3">Critical</option><option value="2">Important</option><option value="1">Standard</option></select>
-        <select value={params.get("sort") ?? "risk"} onChange={(e) => set("sort", e.target.value)} aria-label="Sort"><option value="risk">Sort by risk</option><option value="name">Sort by name</option><option value="rotated_at">Recently rotated</option></select>
-      </div>
-      <State loading={!keys.data} error={keys.error} empty={keys.data?.total === 0 && "No keys match these filters."}>
-        <div className="scroll">
-          <table>
-            <thead><tr><th>Name</th><th>Service</th><th>Criticality</th><th>Status</th><th>Last rotated</th><th className="right">Risk</th></tr></thead>
-            <tbody>
-              {keys.data?.items.map((k) => (
-                <tr key={k.id}>
-                  <td><Link to={`/keys/${k.id}`}>{k.name}</Link></td>
-                  <td>{human(k.service)}</td>
-                  <td>{["", "Standard", "Important", "Critical"][k.criticality]}</td>
-                  <td><Badge tone={k.status === "active" ? "low" : "off"}>{k.status}</Badge></td>
-                  <td>{fmtTime(k.rotated_at)}</td>
-                  <td className="right"><Risk value={k.risk} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        {keys.data && <Pager page={page} size={10} total={keys.data.total} onPage={(p) => set("page", String(p))} />}
-      </State>
-      {creating && <NewKey onClose={() => setCreating(false)} />}
+      <PageHeader title="Keys" note="AES-256 keys and their current risk">
+        {can("keys:create") && <Button size="sm" leftSection={<IconPlus size={15} />} onClick={() => setCreating(true)}>New key</Button>}
+      </PageHeader>
+      <Paper>
+        <Group mb="sm" gap="xs">
+          <TextInput size="xs" w={220} leftSection={<IconSearch size={14} />} placeholder="Search by name" aria-label="Search by name" value={text} onChange={(e) => { setText(e.target.value); search(e.target.value); }} />
+          <Select size="xs" w={140} placeholder="Any status" aria-label="Status" clearable data={["active", "revoked", "destroyed"]} value={params.get("status")} onChange={(v) => set("status", v ?? "")} />
+          <Select size="xs" w={150} placeholder="Any criticality" aria-label="Criticality" clearable data={LEVELS} value={params.get("criticality")} onChange={(v) => set("criticality", v ?? "")} />
+          <Select size="xs" w={170} aria-label="Sort" allowDeselect={false} data={[{ value: "risk", label: "Sort by risk" }, { value: "name", label: "Sort by name" }, { value: "rotated_at", label: "Recently rotated" }]} value={params.get("sort") ?? "risk"} onChange={(v) => set("sort", v ?? "")} />
+        </Group>
+        <State loading={!keys.data} error={keys.error} empty={keys.data?.total === 0 && "No keys match these filters."}>
+          <Table.ScrollContainer minWidth={620}>
+            <Table>
+              <Table.Thead><Table.Tr><Table.Th>Name</Table.Th><Table.Th>Service</Table.Th><Table.Th>Criticality</Table.Th><Table.Th>Status</Table.Th><Table.Th>Last rotated</Table.Th><Table.Th ta="right">Risk</Table.Th></Table.Tr></Table.Thead>
+              <Table.Tbody>
+                {keys.data?.items.map((k) => (
+                  <Table.Tr key={k.id}>
+                    <Table.Td><Link className="plain" to={`/keys/${k.id}`}>{k.name}</Link></Table.Td>
+                    <Table.Td>{sentence(k.service)}</Table.Td>
+                    <Table.Td>{CRITICALITY[k.criticality]}</Table.Td>
+                    <Table.Td><StatusBadge status={k.status} /></Table.Td>
+                    <Table.Td className="num">{fmtTime(k.rotated_at)}</Table.Td>
+                    <Table.Td><Risk value={k.risk} /></Table.Td>
+                  </Table.Tr>
+                ))}
+              </Table.Tbody>
+            </Table>
+          </Table.ScrollContainer>
+          {keys.data && <Pager page={page} size={12} total={keys.data.total} onPage={(p) => set("page", String(p))} />}
+        </State>
+      </Paper>
+      <Modal opened={creating} onClose={() => setCreating(false)} title="New AES-256 key"><NewKey /></Modal>
     </>
   );
 }
 
-function NewKey({ onClose }: { onClose: () => void }) {
+function NewKey() {
   const [name, setName] = useState("");
-  const [service, setService] = useState(SERVICES[0]);
-  const [criticality, setCriticality] = useState(2);
+  const [service, setService] = useState("web_app");
+  const [criticality, setCriticality] = useState("2");
   const [error, setError] = useState("");
   const navigate = useNavigate();
   async function submit(e: FormEvent) {
     e.preventDefault();
     try {
-      const key = await api<Key>("/keys", "POST", { name, service, criticality });
+      const key = await api<Key>("/keys", "POST", { name, service, criticality: Number(criticality) });
       navigate(`/keys/${key.id}`);
     } catch (err) {
       setError((err as Error).message);
     }
   }
   return (
-    <Modal title="New AES-256 key" onClose={onClose}>
-      <form onSubmit={submit}>
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="billing-db-tde" pattern="[a-z0-9][a-z0-9\-]+" minLength={3} maxLength={80} required autoFocus /><small>Lowercase letters, digits and hyphens</small></label>
-        <label>Service type<select value={service} onChange={(e) => setService(e.target.value)}>{SERVICES.map((s) => <option key={s} value={s}>{human(s)}</option>)}</select></label>
-        <label>Criticality<select value={criticality} onChange={(e) => setCriticality(Number(e.target.value))}><option value={1}>Standard</option><option value={2}>Important</option><option value={3}>Critical</option></select></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button>Create key</button>
-      </form>
-    </Modal>
+    <form onSubmit={submit}>
+      <Stack gap="sm">
+        <TextInput label="Name" description="Lowercase letters, digits and hyphens" placeholder="billing-db-tde" value={name} onChange={(e) => setName(e.target.value)} required data-autofocus />
+        <Select label="Service type" data={SERVICES} value={service} onChange={(v) => v && setService(v)} allowDeselect={false} />
+        <Select label="Criticality" data={LEVELS} value={criticality} onChange={(v) => v && setCriticality(v)} allowDeselect={false} />
+        {error && <Alert color="red" p="xs">{error}</Alert>}
+        <Button type="submit">Create key</Button>
+      </Stack>
+    </form>
   );
 }

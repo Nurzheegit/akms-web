@@ -1,10 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { Alert, Button, Grid, Paper, PasswordInput, Select, Stack, Table, Text, TextInput } from "@mantine/core";
 import { api } from "../api";
 import { useApi, useAuth } from "../hooks";
 import type { Role, User } from "../types";
-import { Badge, State, human } from "../components/ui";
+import { PageHeader, State, StatusBadge, sentence } from "../components/ui";
 
-const ROLES: Role[] = ["admin", "security_officer", "operator", "auditor"];
+const ROLES = (["admin", "security_officer", "operator", "auditor"] as Role[]).map((r) => ({ value: r, label: sentence(r) }));
 
 export default function Users() {
   const users = useApi<User[]>("/users");
@@ -17,34 +18,42 @@ export default function Users() {
   const update = (id: number, body: object) => api(`/users/${id}`, "PATCH", body).then(done).catch(fail);
   return (
     <>
-      <h1>Users</h1>
-      {error && <p className="error" role="alert">{error}</p>}
-      <State loading={!users.data} error={users.error}>
-        <div className="scroll">
-          <table>
-            <thead><tr><th>Username</th><th>Role</th><th>Status</th><th /></tr></thead>
-            <tbody>
-              {users.data?.map((u) => (
-                <tr key={u.id}>
-                  <td>{u.username}</td>
-                  <td><select value={u.role} disabled={u.id === me.id} onChange={(e) => update(u.id, { role: e.target.value })} aria-label={`Role of ${u.username}`}>{ROLES.map((r) => <option key={r} value={r}>{human(r)}</option>)}</select></td>
-                  <td><Badge tone={u.active ? "low" : "off"}>{u.active ? "active" : "disabled"}</Badge></td>
-                  <td className="right">{u.id !== me.id && <button className="ghost small" onClick={() => update(u.id, { active: !u.active })}>{u.active ? "Disable" : "Enable"}</button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </State>
-      <section className="narrow">
-        <h2>Add a user</h2>
-        <form onSubmit={create}>
-          <label>Username<input value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} minLength={3} required /></label>
-          <label>Password<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={10} required autoComplete="new-password" /><small>At least 10 characters</small></label>
-          <label>Role<select value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value as Role })}>{ROLES.map((r) => <option key={r} value={r}>{human(r)}</option>)}</select></label>
-          <button>Create user</button>
-        </form>
-      </section>
+      <PageHeader title="Users" note="Accounts and roles" />
+      {error && <Alert color="red" mb="sm" p="xs">{error}</Alert>}
+      <Grid>
+        <Grid.Col span={{ base: 12, md: 8 }}>
+          <Paper>
+            <State loading={!users.data} error={users.error}>
+              <Table>
+                <Table.Thead><Table.Tr><Table.Th>Username</Table.Th><Table.Th>Role</Table.Th><Table.Th>Status</Table.Th><Table.Th /></Table.Tr></Table.Thead>
+                <Table.Tbody>
+                  {users.data?.map((u) => (
+                    <Table.Tr key={u.id}>
+                      <Table.Td>{u.username}</Table.Td>
+                      <Table.Td><Select size="xs" data={ROLES} value={u.role} allowDeselect={false} disabled={u.id === me.id} onChange={(v) => v && update(u.id, { role: v })} aria-label={`Role of ${u.username}`} /></Table.Td>
+                      <Table.Td><StatusBadge status={u.active ? "active" : "disabled"} /></Table.Td>
+                      <Table.Td ta="right">{u.id !== me.id && <Button size="compact-xs" variant="default" onClick={() => update(u.id, { active: !u.active })}>{u.active ? "Disable" : "Enable"}</Button>}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </State>
+          </Paper>
+        </Grid.Col>
+        <Grid.Col span={{ base: 12, md: 4 }}>
+          <Paper>
+            <Text fw={600} size="sm" mb="xs">Add a user</Text>
+            <form onSubmit={create}>
+              <Stack gap="xs">
+                <TextInput label="Username" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} minLength={3} required />
+                <PasswordInput label="Password" description="At least 10 characters" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} minLength={10} required autoComplete="new-password" />
+                <Select label="Role" data={ROLES} value={form.role} allowDeselect={false} onChange={(v) => v && setForm({ ...form, role: v as Role })} />
+                <Button type="submit">Create user</Button>
+              </Stack>
+            </form>
+          </Paper>
+        </Grid.Col>
+      </Grid>
     </>
   );
 }

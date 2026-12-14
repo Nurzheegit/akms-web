@@ -1,39 +1,31 @@
-import { useState } from "react";
+import { Bar, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { RiskPoint } from "../types";
 import { fmtTime } from "./ui";
 
-const W = 900, H = 260, PAD = { l: 40, r: 12, t: 12, b: 22 };
-
 /** Risk (line) and operation volume (bars) per 6-hour window; shaded = simulator ground truth. */
 export default function RiskChart({ points, alert, rotate }: { points: RiskPoint[]; alert: number; rotate: number }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const step = (W - PAD.l - PAD.r) / Math.max(points.length, 1);
-  const x = (i: number) => PAD.l + i * step + step / 2;
-  const y = (v: number) => PAD.t + (1 - v) * (H - PAD.t - PAD.b);
-  const maxOps = Math.max(...points.map((p) => p.ops), 1);
-  const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.risk).toFixed(1)}`).join("");
-  const h = hover === null ? null : points[hover];
+  const data = points.map((p, i) => ({ i, ...p, percent: Math.round(p.risk * 1000) / 10, time: fmtTime(p.ts).slice(0, 6) }));
+  const attacks: [number, number][] = [];
+  data.forEach((d) => {
+    if (!d.attack) return;
+    const last = attacks[attacks.length - 1];
+    if (last && last[1] === d.i - 1) last[1] = d.i;
+    else attacks.push([d.i, d.i]);
+  });
   return (
-    <figure className="chart">
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Risk score over time" onMouseLeave={() => setHover(null)}>
-        {[0, 0.5, 1].map((v) => (
-          <g key={v}><line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className="grid" /><text x={PAD.l - 8} y={y(v) + 4} textAnchor="end">{v * 100}%</text></g>
-        ))}
-        {points.map((p, i) => (
-          <g key={p.window_idx} onMouseEnter={() => setHover(i)}>
-            <rect x={PAD.l + i * step} y={PAD.t} width={step} height={H - PAD.t - PAD.b} className={p.attack ? "attack" : "hit"} />
-            <rect x={x(i) - step * 0.3} width={step * 0.6} y={H - PAD.b - (p.ops / maxOps) * 70} height={(p.ops / maxOps) * 70} className="ops" />
-          </g>
-        ))}
-        <line x1={PAD.l} x2={W - PAD.r} y1={y(rotate)} y2={y(rotate)} className="limit rotate" />
-        <line x1={PAD.l} x2={W - PAD.r} y1={y(alert)} y2={y(alert)} className="limit alert" />
-        <path d={line} className="line" />
-        {hover !== null && <circle cx={x(hover)} cy={y(points[hover].risk)} r="4.5" className="dot" />}
-      </svg>
-      <figcaption>
-        {h ? `${fmtTime(h.ts)} · risk ${(h.risk * 100).toFixed(1)}% · ${h.ops} operations · ${(h.failed_ratio * 100).toFixed(1)}% failed · ${h.unique_ips} IPs`
-           : "Line: model risk. Bars: operations per 6-hour window. Shaded: simulated attack (ground truth)."}
-      </figcaption>
-    </figure>
+    <ResponsiveContainer width="100%" height={280}>
+      <ComposedChart data={data} margin={{ top: 8, right: 0, left: -12, bottom: 0 }}>
+        <CartesianGrid stroke="var(--mantine-color-gray-2)" vertical={false} />
+        <XAxis dataKey="i" tickFormatter={(i: number) => data[i]?.time ?? ""} interval={7} tick={{ fontSize: 11 }} tickLine={false} />
+        <YAxis yAxisId="risk" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+        <YAxis yAxisId="ops" orientation="right" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+        {attacks.map(([a, b]) => <ReferenceArea key={a} yAxisId="risk" x1={a} x2={b} fill="var(--mantine-color-red-1)" fillOpacity={0.6} />)}
+        <Bar yAxisId="ops" dataKey="ops" name="Operations" fill="var(--mantine-color-gray-4)" isAnimationActive={false} />
+        <Line yAxisId="risk" dataKey="percent" name="Risk, %" stroke="var(--mantine-color-blue-7)" strokeWidth={2} dot={false} isAnimationActive={false} />
+        <ReferenceLine yAxisId="risk" y={rotate * 100} stroke="var(--mantine-color-red-6)" strokeDasharray="4 4" />
+        <ReferenceLine yAxisId="risk" y={alert * 100} stroke="var(--mantine-color-yellow-6)" strokeDasharray="4 4" />
+        <Tooltip labelFormatter={(i: number) => (data[i] ? fmtTime(data[i].ts) : "")} />
+      </ComposedChart>
+    </ResponsiveContainer>
   );
 }

@@ -1,10 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { Activity, Bell, FileClock, KeyRound, LogOut, SlidersHorizontal, Users as UsersIcon } from "lucide-react";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { AppShell, Badge, Burger, Button, Center, Group, Indicator, Loader, NavLink, Text } from "@mantine/core";
+import { useDisclosure } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
+import { IconAdjustments, IconBell, IconHistory, IconKey, IconLayoutDashboard, IconLogout, IconShieldLock, IconUsers } from "@tabler/icons-react";
 import { api } from "./api";
-import { AuthContext, LiveContext, useAuth, useEventStream, useLive, type LiveEvent } from "./hooks";
+import { AuthContext, LiveContext, useAuth, useEventStream, useLive } from "./hooks";
 import type { Me } from "./types";
-import { human } from "./components/ui";
+import { sentence } from "./components/ui";
 import Login from "./pages/Login";
 
 const Overview = lazy(() => import("./pages/Overview"));
@@ -16,56 +19,60 @@ const PolicyPage = lazy(() => import("./pages/PolicyPage"));
 const Users = lazy(() => import("./pages/Users"));
 
 const NAV = [
-  { to: "/", label: "Overview", icon: Activity, need: "keys:read" },
-  { to: "/keys", label: "Keys", icon: KeyRound, need: "keys:read" },
-  { to: "/alerts", label: "Alerts", icon: Bell, need: "keys:read" },
-  { to: "/audit", label: "Audit log", icon: FileClock, need: "audit:read" },
-  { to: "/policy", label: "Rotation policy", icon: SlidersHorizontal, need: "keys:read" },
-  { to: "/users", label: "Users", icon: UsersIcon, need: "users:manage" },
+  { to: "/", label: "Overview", icon: IconLayoutDashboard, need: "keys:read" },
+  { to: "/keys", label: "Keys", icon: IconKey, need: "keys:read" },
+  { to: "/alerts", label: "Alerts", icon: IconBell, need: "keys:read" },
+  { to: "/audit", label: "Audit log", icon: IconHistory, need: "audit:read" },
+  { to: "/policy", label: "Rotation policy", icon: IconAdjustments, need: "keys:read" },
+  { to: "/users", label: "Users", icon: IconUsers, need: "users:manage" },
 ];
 
 function Toasts() {
-  const [toasts, setToasts] = useState<(LiveEvent & { id: number })[]>([]);
   useLive((e) => {
     if (e.type !== "alert") return;
-    const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { ...e, id }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 6000);
+    notifications.show({
+      color: e.action === "rotated" ? "red" : "yellow",
+      title: e.action === "rotated" ? "Key rotated automatically" : "Suspicious activity",
+      message: <Link className="plain" to={`/keys/${e.key_id}`}>{e.key} · risk {Math.round((e.risk ?? 0) * 100)}%</Link>,
+    });
   });
-  return (
-    <div className="toasts" aria-live="polite">
-      {toasts.map((t) => (
-        <NavLink key={t.id} to={`/keys/${t.key_id}`} className="toast">
-          <strong>{t.action === "rotated" ? "Key rotated automatically" : "Suspicious activity"}</strong>
-          <span>{t.key} · risk {Math.round((t.risk ?? 0) * 100)}%</span>
-        </NavLink>
-      ))}
-    </div>
-  );
+  return null;
 }
 
 function Shell() {
   const { me, logout } = useAuth();
   const live = useEventStream();
+  const [opened, { toggle, close }] = useDisclosure();
+  const { pathname } = useLocation();
   return (
     <LiveContext.Provider value={live}>
-      <div className="shell">
-        <aside>
-          <div className="brand"><KeyRound size={20} /> AKMS</div>
-          <nav>
-            {NAV.filter((n) => me.permissions.includes(n.need)).map(({ to, label, icon: Icon }) => (
-              <NavLink key={to} to={to} end={to === "/"}><Icon size={17} />{label}</NavLink>
-            ))}
-          </nav>
-          <div className="who">
-            <span className={`live ${live.connected ? "on" : ""}`}>{live.connected ? "Live" : "Reconnecting"}</span>
-            <b>{me.username}</b>
-            <small>{human(me.role)}</small>
-            <button className="ghost" onClick={logout}><LogOut size={15} />Sign out</button>
-          </div>
-        </aside>
-        <main>
-          <Suspense fallback={<p className="state">Loading…</p>}>
+      <AppShell header={{ height: 52 }} navbar={{ width: 220, breakpoint: "sm", collapsed: { mobile: !opened } }} padding="lg">
+        <AppShell.Header>
+          <Group h="100%" px="md" justify="space-between" wrap="nowrap">
+            <Group gap="xs" wrap="nowrap">
+              <Burger opened={opened} onClick={toggle} hiddenFrom="sm" size="sm" aria-label="Menu" />
+              <IconShieldLock size={20} />
+              <Text fw={600}>AKMS</Text>
+              <Text c="dimmed" size="sm" visibleFrom="md">Adaptive key management</Text>
+            </Group>
+            <Group gap="md" wrap="nowrap">
+              <Indicator color={live.connected ? "teal" : "gray"} size={8} position="middle-start" processing={false}>
+                <Text size="xs" c="dimmed" pl={12}>{live.connected ? "Live" : "Reconnecting"}</Text>
+              </Indicator>
+              <Text size="sm" visibleFrom="xs">{me.username}</Text>
+              <Badge variant="default" tt="none" fw={500} visibleFrom="sm">{sentence(me.role)}</Badge>
+              <Button variant="subtle" color="gray" size="compact-sm" leftSection={<IconLogout size={15} />} onClick={logout}>Sign out</Button>
+            </Group>
+          </Group>
+        </AppShell.Header>
+        <AppShell.Navbar p="xs">
+          {NAV.filter((n) => me.permissions.includes(n.need)).map(({ to, label, icon: Icon }) => (
+            <NavLink key={to} component={Link} to={to} label={label} leftSection={<Icon size={17} stroke={1.6} />}
+              active={to === "/" ? pathname === "/" : pathname.startsWith(to)} onClick={close} />
+          ))}
+        </AppShell.Navbar>
+        <AppShell.Main>
+          <Suspense fallback={<Center py="xl"><Loader size="sm" /></Center>}>
             <Routes>
               <Route path="/" element={<Overview />} />
               <Route path="/keys" element={<Keys />} />
@@ -77,9 +84,9 @@ function Shell() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
-        </main>
+        </AppShell.Main>
         <Toasts />
-      </div>
+      </AppShell>
     </LiveContext.Provider>
   );
 }
@@ -93,7 +100,7 @@ export default function App() {
     window.addEventListener("akms:signed-out", out);
     return () => window.removeEventListener("akms:signed-out", out);
   }, [load]);
-  if (me === undefined) return <p className="state">Loading…</p>;
+  if (me === undefined) return <Center py="xl"><Loader size="sm" /></Center>;
   if (!me) return <Login onSuccess={load} />;
   return (
     <AuthContext.Provider value={{ me, logout: () => void api("/auth/logout", "POST").then(() => setMe(null)) }}>

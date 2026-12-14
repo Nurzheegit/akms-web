@@ -1,54 +1,51 @@
-import { useEffect, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import type { ReactNode } from "react";
+import { Alert, Badge, Center, Group, Loader, Pagination, Progress, Text, Title } from "@mantine/core";
+import { IconAlertCircle } from "@tabler/icons-react";
 
 export const fmtTime = (s: string) => new Date(s.endsWith("Z") || s.includes("+") ? s : `${s}Z`).toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 export const human = (s: string) => s.replaceAll("_", " ");
-export const level = (risk: number) => (risk >= 0.35 ? "high" : risk >= 0.1 ? "medium" : "low");
-
-export function Badge({ tone, children }: { tone: string; children: ReactNode }) {
-  return <span className={`badge ${tone}`}>{children}</span>;
-}
+export const sentence = (s: string) => human(s).replace(/^./, (c) => c.toUpperCase());
+export const riskColor = (risk: number) => (risk >= 0.35 ? "red" : risk >= 0.1 ? "yellow" : "teal");
+export const CRITICALITY = ["", "Standard", "Important", "Critical"];
 
 export function Risk({ value }: { value: number }) {
   return (
-    <span className="risk" title={`Model risk ${value.toFixed(3)}`}>
-      <span className="bar"><span className={level(value)} style={{ width: `${Math.max(3, value * 100)}%` }} /></span>
-      <span className="num">{Math.round(value * 100)}%</span>
-    </span>
+    <Group gap={8} wrap="nowrap" justify="flex-end" title={`Model risk ${value.toFixed(3)}`}>
+      <Progress value={Math.max(2, value * 100)} color={riskColor(value)} w={72} size="sm" />
+      <Text size="sm" className="num" w={38} ta="right">{Math.round(value * 100)}%</Text>
+    </Group>
+  );
+}
+
+export function StatusBadge({ status }: { status: string }) {
+  const color = status === "active" ? "teal" : status === "open" ? "orange" : status === "revoked" ? "red" : "gray";
+  return <Badge variant="dot" color={color} radius="sm" tt="none" fw={500}>{sentence(status)}</Badge>;
+}
+
+export function PageHeader({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
+  return (
+    <Group justify="space-between" align="flex-end" mb="md">
+      <div>
+        <Title order={2} fz={22}>{title}</Title>
+        {note && <Text size="sm" c="dimmed">{note}</Text>}
+      </div>
+      <Group gap="xs">{children}</Group>
+    </Group>
   );
 }
 
 export function State({ loading, error, empty, children }: { loading?: boolean; error?: string; empty?: string | false; children: ReactNode }) {
-  if (error) return <p className="state error" role="alert">{error}</p>;
-  if (loading) return <p className="state" aria-busy="true">Loading…</p>;
-  if (empty) return <p className="state">{empty}</p>;
+  if (error) return <Alert color="red" icon={<IconAlertCircle size={18} />}>{error}</Alert>;
+  if (loading) return <Center py="xl"><Loader size="sm" /></Center>;
+  if (empty) return <Text c="dimmed" size="sm" py="md" ta="center">{empty}</Text>;
   return <>{children}</>;
 }
 
 export function Pager({ page, size, total, onPage }: { page: number; size: number; total: number; onPage: (p: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / size));
   return (
-    <nav className="pager" aria-label="Pagination">
-      <span>{total} total</span>
-      <button className="ghost icon" disabled={page <= 1} onClick={() => onPage(page - 1)} aria-label="Previous page"><ChevronLeft size={16} /></button>
-      <span>{page} / {pages}</span>
-      <button className="ghost icon" disabled={page >= pages} onClick={() => onPage(page + 1)} aria-label="Next page"><ChevronRight size={16} /></button>
-    </nav>
-  );
-}
-
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title}>
-        <header><h2>{title}</h2><button className="ghost icon" onClick={onClose} aria-label="Close"><X size={18} /></button></header>
-        {children}
-      </div>
-    </div>
+    <Group justify="space-between" mt="sm">
+      <Text size="xs" c="dimmed">{total} total</Text>
+      <Pagination size="sm" value={page} total={Math.max(1, Math.ceil(total / size))} onChange={onPage} />
+    </Group>
   );
 }

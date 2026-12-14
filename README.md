@@ -53,4 +53,4 @@ cd ../frontend && npm ci && npm run dev     # proxies /api to localhost:8000
 
 ## Data, attributions, AI assistance
 
-Telemetry is **synthetic** (seeded simulator in `backend/app/ml`); no real user data. Libraries: FastAPI, SQLAlchemy, cryptography, PyJWT, scikit-learn, pandas, NumPy, React, React Router, Vite; icons Lucide (ISC); font Onest (SIL OFL). Claude (Anthropic, Claude Code) was used as an assistant for code, tests and documents.
+Telemetry is **synthetic** (seeded simulator in `backend/app/ml`); no real user data. Libraries: FastAPI, SQLAlchemy, cryptography, PyJWT, scikit-learn, pandas, NumPy, React, React Router, Mantine, Recharts, Tabler Icons (all MIT), Vite; font Inter (SIL OFL). Claude (Anthropic, Claude Code) was used as an assistant for code, tests and documents.

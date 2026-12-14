@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { KeyRound } from "lucide-react";
+import { Alert, Button, Center, Group, Paper, PasswordInput, Stack, Text, TextInput, Title } from "@mantine/core";
+import { IconShieldLock } from "@tabler/icons-react";
 import { api } from "../api";
 
 export default function Login({ onSuccess }: { onSuccess: () => void }) {
@@ -21,20 +22,22 @@ export default function Login({ onSuccess }: { onSuccess: () => void }) {
     }
   }
   return (
-    <div className="login">
-      <section>
-        <div className="brand"><KeyRound size={22} /> AKMS</div>
-        <h1>Keys that rotate when the risk says so.</h1>
-        <p>Adaptive key management: a machine-learning model watches how every key is used and reacts to anomalies.</p>
-      </section>
-      <form onSubmit={submit}>
-        <h2>Sign in</h2>
-        <label>Username<input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus /></label>
-        <label>Password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required /></label>
-        {error && <p className="error" role="alert">{error}</p>}
-        <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <small>Demo accounts: officer, operator, auditor, admin</small>
-      </form>
-    </div>
+    <Center mih="100vh" p="md">
+      <Stack w={360} gap="md">
+        <Group gap="xs" justify="center"><IconShieldLock size={24} /><Title order={1} fz={20}>AKMS</Title></Group>
+        <Paper p="xl" shadow="xs">
+          <form onSubmit={submit}>
+            <Stack gap="sm">
+              <Title order={2} fz={16}>Sign in to the key console</Title>
+              <TextInput label="Username" value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" required autoFocus />
+              <PasswordInput label="Password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+              {error && <Alert color="red" p="xs">{error}</Alert>}
+              <Button type="submit" loading={busy} fullWidth>Sign in</Button>
+            </Stack>
+          </form>
+        </Paper>
+        <Text size="xs" c="dimmed" ta="center">Demo accounts: officer, operator, auditor, admin</Text>
+      </Stack>
+    </Center>
   );
 }
