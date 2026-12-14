@@ -12,7 +12,7 @@ from fastapi import Cookie, Depends, Header, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from . import config
-from .db import get_db
+from .db import SessionLocal, get_db
 from .models import User, utcnow
 
 COOKIE = "akms_session"
@@ -103,3 +103,15 @@ def csrf_guard(request: Request, x_requested_with: Optional[str] = Header(None))
     """Cookie sessions + SameSite=Strict; unsafe methods also need a custom header a cross-site form cannot send."""
     if request.method not in ("GET", "HEAD", "OPTIONS") and x_requested_with != "akms":
         raise HTTPException(403, "Missing CSRF header")
+
+
+def require_for_stream(permission: str):
+    """Authorise a long-lived response with a short session of its own. A request-scoped session would stay
+    checked out for as long as the stream is open and exhaust the connection pool."""
+    check = require(permission)
+
+    def dependency(akms_session: Optional[str] = Cookie(None)) -> None:
+        with SessionLocal() as db:
+            check(current_user(akms_session, db))
+
+    return dependency

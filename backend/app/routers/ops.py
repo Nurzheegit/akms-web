@@ -145,7 +145,7 @@ def update_user(user_id: int, body: UserUpdate, db: Session = Depends(get_db),
 
 
 @router.get("/events", tags=["events"])
-async def events(request: Request, _: User = Depends(security.require("keys:read"))):
+async def events(request: Request, _: None = Depends(security.require_for_stream("keys:read"))):
     """Server-Sent Events: the browser reconnects automatically if the connection drops."""
     queue = live.subscribe()
 
